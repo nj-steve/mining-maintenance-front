@@ -4,6 +4,7 @@ import { refDebounced, useMediaQuery } from '@vueuse/core';
 import { NDataTable, useMessage, NButton, NTooltip, NTag, NDropdown, useThemeVars } from 'naive-ui';
 import type { DataTableColumns, PaginationProps } from 'naive-ui';
 import { fetchRepairDetails, exportRepairDetails } from '@/service/api/repair';
+import type { RepairAssetStatus, RepairControlAssetFilter, RepairMACVerification } from '@/service/api/repair';
 import { fetchOrdersSite } from '@/service/api/site';
 import CopyIcon from '~icons/ant-design/copy-outlined';
 import DownloadIcon from '~icons/ant-design/download-outlined';
@@ -51,6 +52,13 @@ interface Faults {
   };
   site_name?: string;
   group_name?: string;
+  MacAddress?: string | null;
+  mac_address_verified?: boolean;
+  mac_asset_status?: RepairAssetStatus;
+  mac_asset_checked_at?: string;
+  ControlSN?: string | null;
+  control_asset_status?: RepairAssetStatus;
+  control_asset_checked_at?: string;
 }
 
 const message = useMessage();
@@ -74,10 +82,17 @@ const work_order_no = ref<string>('');
 const sn = ref<string>('');
 const macAddress = ref('');
 const macAddressFilter = refDebounced(macAddress, 250);
-const verifiedOnly = ref(false);
+const macVerification = ref<RepairMACVerification>('all');
+const controlAssetStatus = ref<RepairControlAssetFilter>('all');
 const site_id = ref<number | undefined>(undefined);
 const repair_type = ref<string>();
 const siteOptions = ref<{ label: string; value: number }[]>([]);
+const assetBadges = {
+  matched: { label: 'page.repairRecords.macAssetMatched', type: 'info' },
+  unmatched: { label: 'page.repairRecords.macAssetUnmatched', type: 'warning', symbol: '?' },
+  unavailable: { label: 'page.repairRecords.macAssetUnavailable', type: 'default' },
+  invalid: { label: 'page.repairRecords.macAssetInvalid', type: 'warning' }
+} as const;
 
 // 报废标记弹窗
 const showScrapModal = ref(false)
@@ -191,6 +206,25 @@ const formatDateTime = (value: any) => {
 
 const renderHeaderTitle = (text: string) => h('span', { class: 'repair-column-title' }, text);
 
+function renderAssetBadge(status?: RepairAssetStatus, checkedAt?: string, controlBoard = false) {
+  if (!status || status === 'empty') return null;
+  const badge = assetBadges[status];
+  const label = t(controlBoard && status === 'unmatched' ? 'page.repairRecords.controlAssetUnmatched' : badge.label);
+  return h(NTooltip, { placement: 'top' }, {
+    trigger: () => h(NTag, {
+      type: badge.type,
+      size: 'small',
+      bordered: false,
+      round: true,
+      tabindex: 0,
+      'aria-label': label
+    }, () => 'symbol' in badge ? badge.symbol : label),
+    default: () => checkedAt
+      ? h('div', [h('div', label), h('div', t('page.repairRecords.macAssetCheckedAt', { time: formatDateTime(checkedAt) }))])
+      : label
+  });
+}
+
 const baseColumns: DataTableColumns<any> = [
    { title: () => renderHeaderTitle(t('page.repairRecords.snCode')), key: 'DeviceSN',
    width: 150, render: (row) => {
@@ -237,13 +271,14 @@ const baseColumns: DataTableColumns<any> = [
   {
     title: () => renderHeaderTitle(t('page.repairRecords.macAddress')),
     key: 'MacAddress',
-    width: 232,
-    render: (row: any) => {
-      if (!row.MacAddress) return h('span', { class: 'repair-no-mac' }, '—');
+    width: 255,
+    render: (row: Faults) => {
+      const address = row.MacAddress;
+      if (!address?.trim()) return h('span', { class: 'repair-no-mac' }, '—');
 
       const verifiedLabel = t('page.repairRecords.macAddressVerified');
       return h('div', { class: 'repair-mac' }, [
-        h('span', { class: 'repair-mac__address' }, row.MacAddress),
+        h('span', { class: 'repair-mac__address', title: address }, address),
         row.mac_address_verified
           ? h(NTooltip, { placement: 'top' }, {
               trigger: () => h('span', {
@@ -256,7 +291,20 @@ const baseColumns: DataTableColumns<any> = [
               ]),
               default: () => verifiedLabel
             })
-          : null
+          : renderAssetBadge(row.mac_asset_status, row.mac_asset_checked_at)
+      ]);
+    }
+  },
+  {
+    title: () => renderHeaderTitle(t('page.repairRecords.exportHeaders.controlSn')),
+    key: 'ControlSN',
+    width: 255,
+    render: (row: Faults) => {
+      const serial = row.ControlSN;
+      if (!serial?.trim()) return h('span', { class: 'repair-no-mac' }, '—');
+      return h('div', { class: 'repair-mac' }, [
+        h('span', { class: 'repair-mac__address', title: serial }, serial),
+        renderAssetBadge(row.control_asset_status, row.control_asset_checked_at, true)
       ]);
     }
   },
@@ -471,7 +519,7 @@ const columns = computed(() => {
   return baseColumns.map(column => {
     if (!('key' in column)) return column;
     if (column.key === 'DeviceSN') return { ...column, width: 126 };
-    if (column.key === 'MacAddress') return { ...column, width: 174 };
+    if (column.key === 'MacAddress' || column.key === 'ControlSN') return { ...column, width: 235 };
     if (column.key === 'actions') return { ...column, fixed: undefined };
     return column;
   });
@@ -490,7 +538,8 @@ const fetchData = async () => {
       work_order_no: work_order_no.value,
       sn: sn.value,
       mac_address: macAddressFilter.value.trim(),
-      mac_address_verified: verifiedOnly.value || undefined,
+      mac_verification: macVerification.value,
+      control_asset_status: controlAssetStatus.value,
       repair_result: repair_result.value,
       site_id: site_id.value,
       repair_type: repair_type.value
@@ -525,7 +574,7 @@ onMounted(() => {
   fetchData();
   getSiteList();
 });
-watch([work_order_no, sn, macAddressFilter, verifiedOnly, repair_result, site_id, repair_type], () => {
+watch([work_order_no, sn, macAddressFilter, macVerification, controlAssetStatus, repair_result, site_id, repair_type], () => {
   tableData.value=[];
   pagination.value.page = 1;
   fetchData();
@@ -543,9 +592,12 @@ const exportCsv = async () => {
     const params: any = {
       sn: sn.value || undefined,
       mac_address: macAddressFilter.value.trim() || undefined,
-      mac_address_verified: verifiedOnly.value || undefined,
+      mac_verification: macVerification.value,
+      control_asset_status: controlAssetStatus.value,
       repair_result: repair_result.value || undefined,
       work_order_no: work_order_no.value || undefined,
+      site_id: site_id.value,
+      repair_type: repair_type.value
     };
     const {data,error} = await exportRepairDetails(params);
     // console.log("导出数据:", data);
@@ -694,7 +746,8 @@ const handleFail = () => {
       :work-order-no="work_order_no"
       :sn="sn"
       :mac-address="macAddress"
-      :verified-only="verifiedOnly"
+      :mac-verification="macVerification"
+      :control-asset-status="controlAssetStatus"
       :repair-result="repair_result"
       :site-id="site_id"
       :repair-type="repair_type"
@@ -702,7 +755,8 @@ const handleFail = () => {
       @update:work-order-no="work_order_no = $event"
       @update:sn="sn = $event"
       @update:mac-address="macAddress = $event"
-      @update:verified-only="verifiedOnly = $event"
+      @update:mac-verification="macVerification = $event"
+      @update:control-asset-status="controlAssetStatus = $event"
       @update:repair-result="repair_result = $event"
       @update:site-id="site_id = $event"
       @update:repair-type="repair_type = $event"
@@ -863,6 +917,12 @@ const handleFail = () => {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+
+.repair-table :deep(.repair-mac__address) {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .repair-table :deep(.repair-mac__verified) {

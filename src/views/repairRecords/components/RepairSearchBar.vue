@@ -1,10 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NCheckbox, NInput, NSelect } from 'naive-ui';
+import { NInput, NSelect } from 'naive-ui';
 import SearchIcon from '~icons/ant-design/search-outlined';
 import { useI18n } from 'vue-i18n';
+import type { RepairControlAssetFilter, RepairMACVerification } from '@/service/api/repair';
 
 const { t } = useI18n();
+
+const macVerificationOptions = computed(() => [
+  { label: t('page.repairRecords.macVerificationAll'), value: 'all' },
+  { label: t('page.repairRecords.macVerifiedBadge'), value: 'verified' },
+  { label: t('page.repairRecords.macVerificationUnverified'), value: 'unverified' }
+]);
+
+const controlAssetOptions = computed(() => [
+  { label: t('page.repairRecords.macVerificationAll'), value: 'all' },
+  { label: t('page.repairRecords.macAssetMatched'), value: 'matched' },
+  { label: t('page.repairRecords.controlAssetFilterUnmatched'), value: 'unmatched' },
+  { label: t('page.repairRecords.macAssetUnavailable'), value: 'unavailable' }
+]);
 
 const translatedRepairTypeOptions = computed(() => [
   { label: t('business.repairType.wholeMachine'), value: "整机" },
@@ -22,7 +36,8 @@ const props = defineProps<{
   workOrderNo: string;
   sn: string;
   macAddress: string;
-  verifiedOnly: boolean;
+  macVerification: RepairMACVerification;
+  controlAssetStatus: RepairControlAssetFilter;
   repairResult?: number;
   siteId?: number;
   repairType?: string;
@@ -33,7 +48,8 @@ const emit = defineEmits<{
   (e: 'update:work-order-no', val: string): void;
   (e: 'update:sn', val: string): void;
   (e: 'update:mac-address', val: string): void;
-  (e: 'update:verified-only', val: boolean): void;
+  (e: 'update:mac-verification', val: RepairMACVerification): void;
+  (e: 'update:control-asset-status', val: RepairControlAssetFilter): void;
   (e: 'update:repair-result', val?: number): void;
   (e: 'update:site-id', val?: number): void;
   (e: 'update:repair-type', val?: string): void;
@@ -54,15 +70,27 @@ const emit = defineEmits<{
       >
         <template #prefix><SearchIcon /></template>
       </NInput>
-      <NCheckbox
-        :checked="verifiedOnly"
-        :class="{ 'repair-filters__verified--active': verifiedOnly }"
-        class="repair-filters__verified"
+      <span class="repair-filters__verification-label">{{ t('page.repairRecords.macVerification') }}</span>
+      <NSelect
+        :value="macVerification"
+        :options="macVerificationOptions"
+        :aria-label="t('page.repairRecords.macVerification')"
+        class="repair-filters__verification"
         size="small"
-        @update:checked="emit('update:verified-only', $event)"
-      >
-        {{ t('page.repairRecords.verifiedMacOnly') }}
-      </NCheckbox>
+        @update:value="emit('update:mac-verification', $event)"
+      />
+    </div>
+
+    <div class="repair-filters__control">
+      <span class="repair-filters__verification-label">{{ t('page.repairRecords.controlAssetFilter') }}</span>
+      <NSelect
+        :value="controlAssetStatus"
+        :options="controlAssetOptions"
+        :aria-label="t('page.repairRecords.controlAssetFilter')"
+        class="repair-filters__control-select"
+        size="small"
+        @update:value="emit('update:control-asset-status', $event)"
+      />
     </div>
 
     <div class="repair-filters__details">
@@ -142,22 +170,26 @@ const emit = defineEmits<{
   min-width: 0;
 }
 
-.repair-filters__verified {
+.repair-filters__verification-label {
   flex: none;
-  align-items: center;
-  min-height: 28px;
-  padding-inline: 8px 4px;
-  border: 1px solid transparent;
-  border-radius: 5px;
   color: var(--repair-ink);
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.repair-filters__verified:hover,
-.repair-filters__verified--active {
-  border-color: var(--repair-verified-line);
-  background: var(--repair-verified-fill);
+.repair-filters__verification {
+  flex: 0 0 110px;
+}
+
+.repair-filters__control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.repair-filters__control-select {
+  width: 128px;
 }
 
 .repair-filters__details {

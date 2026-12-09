@@ -114,6 +114,7 @@ function formatDuration(seconds: number) {
 const isIntervalTask = (task: ScheduledTask) => (!task.schedule || task.schedule === 'interval') && task.interval_seconds > 0;
 const siteOffShelfCountsTask = 'site_off_shelf_counts_7d';
 const macVerificationTask = 'repair_detail_mac_verification';
+const macAssetMatchTask = 'repair_detail_mac_asset_match';
 function scheduleLabel(task: ScheduledTask) {
   if (isIntervalTask(task)) return text('every', { duration: formatDuration(task.interval_seconds) });
   if (task.name === 'dashboard_stats') return text('dashboardSchedule');
@@ -338,13 +339,30 @@ const taskColumns = computed<DataTableColumns<ScheduledTask>>(() => [
 ]);
 const taskTableWidth = computed(() => taskColumns.value.reduce((sum, column) => sum + Number(column.width ?? 0), 0));
 
-const isMacVerificationHistory = computed(() => historyTask.value === macVerificationTask);
-const macRunMetrics = [
-  { key: 'verified_count', label: 'verifiedCount', width: 110 },
+const macSkippedMetrics = [
   { key: 'skipped_empty_count', label: 'skippedEmptyCount', width: 110 },
   { key: 'skipped_invalid_count', label: 'skippedInvalidCount', width: 130 },
   { key: 'skipped_duplicate_count', label: 'skippedDuplicateCount', width: 120 }
 ];
+const macRunMetrics = computed(() => {
+  switch (historyTask.value) {
+    case macVerificationTask:
+      return [{ key: 'verified_count', label: 'verifiedCount', width: 110 }, ...macSkippedMetrics];
+    case macAssetMatchTask:
+      return [
+        { key: 'matched_count', label: 'matchedCount', width: 110 },
+        { key: 'unmatched_count', label: 'unmatchedCount', width: 110 },
+        { key: 'control_processed_count', label: 'controlProcessedCount', width: 140 },
+        { key: 'control_matched_count', label: 'controlMatchedCount', width: 140 },
+        { key: 'control_unmatched_count', label: 'controlUnmatchedCount', width: 140 },
+        { key: 'control_failed_count', label: 'controlFailedCount', width: 140 },
+        ...macSkippedMetrics,
+        { key: 'skipped_no_group_count', label: 'skippedNoGroupCount', width: 130 }
+      ];
+    default:
+      return [];
+  }
+});
 const formatRunCount = (count?: number | null) => count == null ? '—' : count.toLocaleString(locale.value);
 
 const runColumns = computed<DataTableColumns<TaskRun>>(() => [
@@ -354,10 +372,10 @@ const runColumns = computed<DataTableColumns<TaskRun>>(() => [
     h('div', localizedValue('triggers', row.trigger)),
     row.attempt && row.attempt > 1 ? h('div', { class: 'task-code' }, text('attempt', { count: row.attempt })) : null
   ]) },
-  ...(isMacVerificationHistory.value ? macRunMetrics.map(({ key, label, width }) => ({
+  ...macRunMetrics.value.map(({ key, label, width }) => ({
     title: text(label), key, width, align: 'right' as const,
     render: (row: TaskRun) => formatRunCount(row.metrics?.[key])
-  })) : []),
+  })),
   { title: text('startedAt'), key: 'started_at', width: 178, render: row => formatTime(row.started_at) },
   { title: text('finishedAt'), key: 'finished_at', width: 178, render: row => formatTime(row.finished_at) },
   { title: text('duration'), key: 'duration', width: 110, render: row => {

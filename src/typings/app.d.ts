@@ -1037,7 +1037,17 @@ declare namespace App {
         macAddressVerified: string;
         macVerifiedBadge: string;
         searchMacAddress: string;
-        verifiedMacOnly: string;
+        macVerification: string;
+        macVerificationAll: string;
+        macVerificationUnverified: string;
+        macAssetMatched: string;
+        macAssetUnmatched: string;
+        controlAssetUnmatched: string;
+        controlAssetFilter: string;
+        controlAssetFilterUnmatched: string;
+        macAssetUnavailable: string;
+        macAssetInvalid: string;
+        macAssetCheckedAt: string;
         pleaseEnterWorkOrderNo: string;
         pleaseEnterMachineSn: string;
         pleaseSelectSite: string;

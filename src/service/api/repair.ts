@@ -1,5 +1,9 @@
 import { request } from '../request';
 
+export type RepairMACVerification = 'all' | 'verified' | 'unverified';
+export type RepairControlAssetFilter = 'all' | 'matched' | 'unmatched' | 'unavailable';
+export type RepairAssetStatus = Exclude<RepairControlAssetFilter, 'all'> | 'invalid' | 'empty';
+
 // export interface Miner {
 //   serial_number?: string;
 //   miner_type?: string;
@@ -24,7 +28,7 @@ export function fetchRepairStations(params: { page?: number; limit?: number; [ke
   });
 }
 // 维修明细列表
-export function fetchRepairDetails(params: { page?: number; limit?: number; [key: string]: any }) {
+export function fetchRepairDetails(params: { page?: number; limit?: number; control_asset_status?: RepairControlAssetFilter; [key: string]: any }) {
   return request({
     url: '/api/repair_details',
     method: 'get',
@@ -33,7 +37,7 @@ export function fetchRepairDetails(params: { page?: number; limit?: number; [key
 }
 
 // 维修明细列表
-export function exportRepairDetails(params: {[key: string]: any }) {
+export function exportRepairDetails(params: { control_asset_status?: RepairControlAssetFilter; [key: string]: any }) {
   return request({
     url: `/api/repair_details/export`,
     method: 'get',
