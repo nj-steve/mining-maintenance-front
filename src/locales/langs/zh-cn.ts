@@ -1273,6 +1273,7 @@ const local: App.I18n.Schema = {
       result: '结果',
       details: '详情',
       title: '操作日志',
+      exportCsv: '导出 CSV',
       status: {
         success: '成功',
         fail: '失败'
@@ -1320,9 +1321,12 @@ const local: App.I18n.Schema = {
       },
       messages: {
         fetchFail: '获取日志失败',
-        fetchError: '获取日志异常'
+        fetchError: '获取日志异常',
+        exportFail: '导出操作日志失败'
       },
       searchBar: {
+        startTime: '操作开始时间',
+        endTime: '操作结束时间',
         selectUser: '选择用户',
         selectStatus: '选择状态',
         selectModule: '选择模块',

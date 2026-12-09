@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, h, reactive, computed } from 'vue';
-import { NDataTable, useMessage, NDrawer, NDrawerContent, NSelect, NButton, NTag, useThemeVars } from 'naive-ui';
+import { NDataTable, NDatePicker, useMessage, NDrawer, NDrawerContent, NSelect, NButton, NTag, useThemeVars } from 'naive-ui';
 import { useMediaQuery } from '@vueuse/core';
 import LogIcon from '~icons/ant-design/file-text-outlined';
 import RefreshIcon from '~icons/ant-design/reload-outlined';
+import DownloadIcon from '~icons/ant-design/download-outlined';
 import ManagementStatusSummary from '@/components/custom/ManagementStatusSummary.vue';
 import type { DataTableColumns, PaginationProps } from 'naive-ui';
-import { fetchOperationLogs, fetchUser } from '@/service/api';
+import { exportOperationLogs, fetchOperationLogs, fetchUser } from '@/service/api';
 import type { OperationLog } from '@/service/api/log';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
@@ -14,6 +15,7 @@ import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
 const message = useMessage();
 const loading = ref(true);
+const exporting = ref(false);
 const matchingCount = ref<number>();
 const selectedLog = ref<OperationLog | null>(null);
 const detailsOpen = ref(false);
@@ -40,6 +42,17 @@ const searchParams = reactive({
   status: null as number | null,
   module: null as string | null,
   operation_type: null as string | null
+});
+const timeRange = ref<[number, number] | null>(null);
+const filterParams = computed(() => {
+  if (!timeRange.value) return { ...searchParams };
+  const [start, end] = timeRange.value;
+  return {
+    ...searchParams,
+    start_time: new Date(start).toISOString(),
+    // Include the entire last second shown in the picker.
+    end_time: `${new Date(end).toISOString().slice(0, 19)}.999999Z`
+  };
 });
 
 const userOptions = ref<{ label: string; value: number }[]>([]);
@@ -92,6 +105,7 @@ const handleReset = () => {
   searchParams.status = null;
   searchParams.module = null;
   searchParams.operation_type = null;
+  timeRange.value = null;
   handleSearch();
 };
 
@@ -257,7 +271,7 @@ async function fetchData() {
     const { data, error } = await fetchOperationLogs({
       page: pagination.value.page,
       page_size: pagination.value.pageSize,
-      ...searchParams
+      ...filterParams.value
     });
     if (request !== latestRequest) return;
     if (error || !data) throw error;
@@ -274,6 +288,30 @@ async function fetchData() {
     if (request === latestRequest) loading.value = false;
   }
 }
+
+async function handleExport() {
+  exporting.value = true;
+  try {
+    const { data, error } = await exportOperationLogs(filterParams.value);
+    if (error) throw error;
+    if (!(data instanceof Blob) || !data.type.startsWith('text/csv')) {
+      throw new Error('Expected a CSV download');
+    }
+
+    const url = URL.createObjectURL(data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${t('page.operationLogs.title')}_${dayjs().format('YYYY-MM-DD')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    message.error(t('page.operationLogs.messages.exportFail'));
+  } finally {
+    exporting.value = false;
+  }
+}
 </script>
 
 <template>
@@ -283,10 +321,16 @@ async function fetchData() {
         <span class="management-heading__icon" aria-hidden="true"><LogIcon /></span>
         <h1>{{ t('page.operationLogs.title') }}</h1>
       </div>
-      <NButton size="small" :loading="loading" @click="fetchData">
-        <template #icon><RefreshIcon /></template>
-        {{ t('common.refresh') }}
-      </NButton>
+      <div class="management-heading__actions">
+        <NButton size="small" :loading="loading" @click="fetchData">
+          <template #icon><RefreshIcon /></template>
+          {{ t('common.refresh') }}
+        </NButton>
+        <NButton size="small" type="primary" :loading="exporting" :disabled="loading || !matchingCount" @click="handleExport">
+          <template #icon><DownloadIcon /></template>
+          {{ t('page.operationLogs.exportCsv') }}
+        </NButton>
+      </div>
     </header>
 
     <ManagementStatusSummary
@@ -298,6 +342,17 @@ async function fetchData() {
     />
 
     <div class="management-filters logs-filters">
+      <NDatePicker
+        v-model:value="timeRange"
+        class="logs-time-filter"
+        type="datetimerange"
+        :default-time="['00:00:00', '23:59:59']"
+        :start-placeholder="t('page.operationLogs.searchBar.startTime')"
+        :end-placeholder="t('page.operationLogs.searchBar.endTime')"
+        size="small"
+        clearable
+        @update:value="handleSearch"
+      />
       <NSelect
         v-model:value="searchParams.status"
         class="management-select logs-status-filter"
@@ -382,6 +437,10 @@ async function fetchData() {
 <style src="@/styles/css/management-list.css"></style>
 
 <style scoped>
+.logs-time-filter {
+  width: min(365px, 100%);
+}
+
 .logs-page :deep(.logs-time),
 .logs-page :deep(.logs-off-shelf-change) {
   white-space: nowrap;

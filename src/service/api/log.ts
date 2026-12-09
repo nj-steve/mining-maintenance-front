@@ -29,10 +29,28 @@ export interface OperationLog {
   site_daily_report?: OperationLogSiteDailyReport;
 }
 
-export function fetchOperationLogs(params: { page?: number; page_size?: number; [key: string]: any }) {
-  return request({
+interface OperationLogFilters {
+  user_id?: number | null;
+  status?: number | null;
+  module?: string | null;
+  operation_type?: string | null;
+  start_time?: string;
+  end_time?: string;
+}
+
+export function fetchOperationLogs(params: OperationLogFilters & { page?: number; page_size?: number }) {
+  return request<{ list: OperationLog[]; pagination: { total: number } }>({
     url: '/api/operation_logs',
     method: 'get',
+    params
+  });
+}
+
+export function exportOperationLogs(params: OperationLogFilters) {
+  return request<never, 'blob'>({
+    url: '/api/operation_logs/export',
+    method: 'get',
+    responseType: 'blob',
     params
   });
 }

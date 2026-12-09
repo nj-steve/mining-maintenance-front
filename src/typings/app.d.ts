@@ -1498,6 +1498,7 @@ declare namespace App {
           result: string;
           details: string;
           title: string;
+          exportCsv: string;
           status: {
             success: string;
             fail: string;
@@ -1546,8 +1547,11 @@ declare namespace App {
           messages: {
             fetchFail: string;
             fetchError: string;
+            exportFail: string;
           };
           searchBar: {
+            startTime: string;
+            endTime: string;
             selectUser: string;
             selectStatus: string;
             selectModule: string;

@@ -1185,6 +1185,7 @@ const local: App.I18n.Schema = {
       result: 'Result',
       details: 'Details',
       title: 'Operation Logs',
+      exportCsv: 'Export CSV',
       status: {
         success: 'Success',
         fail: 'Failed'
@@ -1232,9 +1233,12 @@ const local: App.I18n.Schema = {
       },
       messages: {
         fetchFail: 'Failed to fetch logs',
-        fetchError: 'Error fetching logs'
+        fetchError: 'Error fetching logs',
+        exportFail: 'Failed to export operation logs'
       },
       searchBar: {
+        startTime: 'Start time',
+        endTime: 'End time',
         selectUser: 'Select User',
         selectStatus: 'Select Status',
         selectModule: 'Select Module',
