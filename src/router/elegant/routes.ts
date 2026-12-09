@@ -137,7 +137,7 @@ export const generatedRoutes: GeneratedRoute[] = [
       i18nKey: 'route.operationlogs',
       icon: 'mdi:file-document-edit-outline',
       order: 99,
-      roles: ['1']
+      roles: ['1', '5']
     }
   },
   {
